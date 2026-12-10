@@ -3,7 +3,8 @@
 
 usage: plane_color_trace_parse.py trace.txt [flips]
 Reads an ftrace dump that contains the test's trace markers and the function events
-for intel_color_plane_program_pipeline and icl_plane_update_noarm. Exit status 1 if an
+for intel_color_plane_program_pipeline, icl_plane_update_noarm and intel_color_plane_commit_arm
+(the last one is only reported, it is not checked). Exit status 1 if an
 expectation is violated.
 """
 import re
@@ -11,9 +12,10 @@ import sys
 from collections import OrderedDict
 
 MARK = re.compile(r"color-persist: (pipe-\S+-plane-\d+): (\S+) (begin|end)\s*$")
-FUNC = re.compile(r":\s+(intel_color_plane_program_pipeline|icl_plane_update_noarm)\b")
+FUNC = re.compile(r":\s+(intel_color_plane_program_pipeline|icl_plane_update_noarm|intel_color_plane_commit_arm)\b")
 PROG = "intel_color_plane_program_pipeline"
 NOARM = "icl_plane_update_noarm"
+ARM = "intel_color_plane_commit_arm"
 
 
 def parse(lines):
@@ -25,7 +27,7 @@ def parse(lines):
             plane, phase, edge = m.groups()
             if edge == "begin":
                 cur = (plane, phase)
-                counts.setdefault(cur, {PROG: 0, NOARM: 0})
+                counts.setdefault(cur, {PROG: 0, NOARM: 0, ARM: 0})
             else:
                 cur = None
             continue
@@ -59,9 +61,9 @@ def main():
     if not counts:
         print("no color-persist markers found in the trace (is tracing on, or copy_trace_marker unset?)")
         return 1
-    print(f"{'plane':<18}{'phase':<20}{'update_noarm':>13}{'program_pipeline':>18}")
+    print(f"{'plane':<18}{'phase':<20}{'update_noarm':>13}{'program_pipeline':>18}{'commit_arm':>12}")
     for (plane, phase), c in counts.items():
-        print(f"{plane:<18}{phase:<20}{c[NOARM]:>13}{c[PROG]:>18}")
+        print(f"{plane:<18}{phase:<20}{c[NOARM]:>13}{c[PROG]:>18}{c[ARM]:>12}")
     bad = check(counts, flips)
     print()
     for plane, phase, msg in bad:
